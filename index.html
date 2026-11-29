@@ -192,7 +192,7 @@
 <main class="caption">
   <h1>Merry<br>Christmas</h1>
   <p class="lede">咕咕嘎嘎，杂口杂口。</p>
-  <p class="hint"><span class="dot" aria-hidden="true"></span><span id="hintText">你猜怎么可以发光</span></p>
+  <p class="hint"><span class="dot" aria-hidden="true"></span><span id="hintText">窝来铜雷丸</span></p>
 </main>
 
 <noscript>
@@ -227,7 +227,7 @@
   var pulseAt = -99999;
 
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce) { hintText.textContent = '你猜怎么可以发光'; }
+  if (reduce) { hintText.textContent = '窝来铜雷丸'; }
 
   /* ---------- 伪随机（固定种子，保证每次打开构图一致） ---------- */
   var seed = 20261224;
@@ -271,7 +271,8 @@
   var SPR = {
     warm: sprite('rgba(255,251,238,1)', 'rgba(255,199,120,.92)'),
     pale: sprite('rgba(255,255,255,1)', 'rgba(214,233,255,.9)'),
-    gold: sprite('rgba(255,253,244,1)', 'rgba(242,200,121,.95)')
+    gold: sprite('rgba(255,253,244,1)', 'rgba(242,200,121,.95)'),
+    snow: sprite('rgba(255,255,255,1)', 'rgba(208,228,255,.6)')
   };
   var ORB = {
     crimson: orb('#f0716a', '#b93a39', '#471113'),
@@ -463,14 +464,17 @@
   function buildSnow(n) {
     snow.length = 0;
     for (var i = 0; i < n; i++) {
+      var near = rand() < 0.3;
       snow.push({
         x: rand(),
         y: rand(),
-        r: 0.7 + rand() * 1.9,
-        vy: 0.016 + rand() * 0.042,
-        vx: (rand() - 0.5) * 0.014,
+        r: near ? (1.7 + rand() * 1.9) : (0.55 + rand() * 1.25),
+        vy: (near ? 0.026 : 0.013) + rand() * 0.048,
+        vx: (rand() - 0.5) * 0.02,
         ph: rand() * TAU,
-        a: 0.18 + rand() * 0.5
+        tw: rand() * TAU,
+        near: near,
+        a: near ? (0.55 + rand() * 0.4) : (0.2 + rand() * 0.45)
       });
     }
   }
@@ -561,7 +565,7 @@
     buildTree(mobile
       ? { needle: 1400, light: 350, garland: 96, orn: 30 }
       : { needle: 2600, light: 580, garland: 134, orn: 40 });
-    buildSnow(mobile ? 90 : 155);
+    buildSnow(mobile ? 180 : 340);
   }
 
   /* ---------- 光照脉冲 ---------- */
@@ -621,6 +625,9 @@
       if (li < 0) li = 0; else if (li >= LAYERS) li = LAYERS - 1;
       buckets[li].o.push(p);
     }
+
+    /* 树身：实心轮廓 + 树干（垫在针叶与灯光之下） */
+    drawTreeBody();
 
     /* 针叶：按层 + 色阶批量绘制 */
     var shades = ['#1b4c38', '#256048', '#2f7454', '#3a8562'];
@@ -787,17 +794,147 @@
     ctx.fill();
   }
 
+  /* ---------- 树身：实心轮廓 + 树干（加强"躯干"实体感） ---------- */
+  var TIERS = 5;
+
+  function coneRadius(t) {
+    /* t: 0 = 树尖, 1 = 树底；平滑锥形，边缘靠描边提亮来强化轮廓 */
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    return R * (FOCAL / DIST) * K * Math.pow(t, 0.9);
+  }
+
+  function drawTreeBody() {
+    var kx = (FOCAL / DIST) * K;
+    var yTop = cy - TOP * kx;
+    var yBot = cy - BOT * kx;
+    var steps = TIERS * 14, s, t, yy, rr;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+
+    /* 1) 树冠轮廓路径：沿粒子包络外扩一点，按层做出枝叶缺口 */
+    ctx.beginPath();
+    ctx.moveTo(cx, yTop - K * 0.014);
+    for (s = 1; s <= steps; s++) {
+      t = s / steps;
+      yy = yTop + (yBot - yTop) * t;
+      rr = coneRadius(t) + K * 0.004;
+      ctx.lineTo(cx - rr, yy);
+    }
+    ctx.lineTo(cx - (coneRadius(1) + K * 0.008), yBot + K * 0.004);
+    ctx.quadraticCurveTo(cx, yBot + K * 0.030, cx + (coneRadius(1) + K * 0.008), yBot + K * 0.004);
+    for (s = steps; s >= 1; s--) {
+      t = s / steps;
+      yy = yTop + (yBot - yTop) * t;
+      rr = coneRadius(t) + K * 0.004;
+      ctx.lineTo(cx + rr, yy);
+    }
+    ctx.closePath();
+
+    /* 2) 主体填色：深墨绿，上浅下深，形成实心躯干 */
+    var g1 = ctx.createLinearGradient(cx, yTop, cx, yBot + K * 0.03);
+    g1.addColorStop(0, 'rgba(20,54,40,.88)');
+    g1.addColorStop(0.5, 'rgba(12,38,28,.93)');
+    g1.addColorStop(1, 'rgba(5,18,13,.96)');
+    ctx.fillStyle = g1;
+    ctx.fill();
+
+    /* 3) 内部体积光（左上方来光，让实体不是一块平色） */
+    ctx.save();
+    ctx.clip();
+    var g2 = ctx.createRadialGradient(cx - K * 0.075, cy - K * 0.07, K * 0.008,
+      cx - K * 0.01, cy + K * 0.02, K * 0.40);
+    g2.addColorStop(0, 'rgba(96,178,132,.34)');
+    g2.addColorStop(0.45, 'rgba(48,112,84,.14)');
+    g2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g2;
+    ctx.fillRect(cx - K * 0.45, yTop - K * 0.05, K * 0.9, (yBot - yTop) + K * 0.12);
+    ctx.restore();
+
+    /* 4) 轮廓：外圈暖绿柔光提亮边界，不加硬描边，避免像玻璃罩 */
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(62,142,106,.05)';
+    ctx.shadowColor = 'rgba(58,152,112,.55)';
+    ctx.shadowBlur = K * 0.06;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(102,190,146,.26)';
+    ctx.lineWidth = Math.max(1, K * 0.0032);
+    ctx.shadowColor = 'rgba(72,164,120,.6)';
+    ctx.shadowBlur = K * 0.026;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    /* 5) 树干：梯形，带侧光与树皮亮线 */
+    var tw = K * 0.050, th = K * 0.090;
+    var x0 = cx, by = yBot + K * 0.002;
+    ctx.beginPath();
+    ctx.moveTo(x0 - tw * 0.5, by);
+    ctx.lineTo(x0 + tw * 0.5, by);
+    ctx.lineTo(x0 + tw * 0.74, by + th);
+    ctx.lineTo(x0 - tw * 0.74, by + th);
+    ctx.closePath();
+    var g3 = ctx.createLinearGradient(x0 - tw, 0, x0 + tw, 0);
+    g3.addColorStop(0, '#150c06');
+    g3.addColorStop(0.34, '#4e3019');
+    g3.addColorStop(0.58, '#6f4727');
+    g3.addColorStop(0.78, '#3a2210');
+    g3.addColorStop(1, '#120a05');
+    ctx.fillStyle = g3;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(150,102,58,.32)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x0 - tw * 0.24, by + 1);
+    ctx.lineTo(x0 - tw * 0.34, by + th - 1);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x0 + tw * 0.20, by + 1);
+    ctx.lineTo(x0 + tw * 0.28, by + th - 1);
+    ctx.stroke();
+
+    /* 6) 树下接地阴影 */
+    var g4 = ctx.createRadialGradient(x0, by + th, 0, x0, by + th, K * 0.11);
+    g4.addColorStop(0, 'rgba(0,0,0,.55)');
+    g4.addColorStop(0.6, 'rgba(0,0,0,.28)');
+    g4.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g4;
+    ctx.fillRect(x0 - K * 0.12, by + th - K * 0.05, K * 0.24, K * 0.11);
+
+    ctx.restore();
+  }
+
   function drawSnow() {
     ctx.globalCompositeOperation = 'lighter';
+
+    /* 远景雪：细小、稀疏，营造纵深 */
     for (var i = 0; i < snow.length; i++) {
       var s = snow[i];
-      var drift = Math.sin(time * 0.0006 + s.ph) * 0.0016;
+      if (s.near) continue;
+      var drift = Math.sin(time * 0.0006 + s.ph) * 0.0022;
       var x = (s.x + drift) * W;
       var y = s.y * H;
-      ctx.globalAlpha = s.a;
-      ctx.fillStyle = 'rgba(218,235,255,1)';
+      ctx.globalAlpha = s.a * (0.82 + 0.18 * Math.sin(time * 0.0011 + s.tw));
+      ctx.fillStyle = 'rgba(222,238,255,1)';
       ctx.beginPath();
       ctx.arc(x, y, s.r, 0, TAU);
+      ctx.fill();
+    }
+
+    /* 近景雪：更大更亮，带柔光晕，落得更快 */
+    for (var j = 0; j < snow.length; j++) {
+      var t2 = snow[j];
+      if (!t2.near) continue;
+      var drift2 = Math.sin(time * 0.0006 + t2.ph) * 0.003;
+      var x2 = (t2.x + drift2) * W;
+      var y2 = t2.y * H;
+      var tw2 = 0.78 + 0.22 * Math.sin(time * 0.0014 + t2.tw);
+      var glow = t2.r * 4.2;
+      ctx.globalAlpha = t2.a * 0.32 * tw2;
+      ctx.drawImage(SPR.snow, x2 - glow / 2, y2 - glow / 2, glow, glow);
+      ctx.globalAlpha = t2.a * tw2;
+      ctx.fillStyle = 'rgba(246,250,255,1)';
+      ctx.beginPath();
+      ctx.arc(x2, y2, t2.r, 0, TAU);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -933,7 +1070,7 @@
     var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     var onChange = function (e) {
       reduce = e.matches;
-      hintText.textContent = '你猜怎么可以发光';
+      hintText.textContent = '窝来铜雷丸';
       kick();
       kick();
     };
