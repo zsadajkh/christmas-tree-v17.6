@@ -191,8 +191,8 @@
 
 <main class="caption">
   <h1>Merry<br>Christmas</h1>
-  <p class="lede">雪落无声，灯火可亲。</p>
-  <p class="hint"><span class="dot" aria-hidden="true"></span><span id="hintText">拖动旋转 · 点照片换图</span></p>
+  <p class="lede">咕咕嘎嘎，杂口杂口。</p>
+  <p class="hint"><span class="dot" aria-hidden="true"></span><span id="hintText">你猜怎么可以发光</span></p>
 </main>
 
 <noscript>
@@ -227,7 +227,7 @@
   var pulseAt = -99999;
 
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce) { hintText.textContent = '拖动旋转 · 点照片换图'; }
+  if (reduce) { hintText.textContent = '你猜怎么可以发光'; }
 
   /* ---------- 伪随机（固定种子，保证每次打开构图一致） ---------- */
   var seed = 20261224;
@@ -933,7 +933,7 @@
     var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     var onChange = function (e) {
       reduce = e.matches;
-      hintText.textContent = '拖动旋转 · 点照片换图';
+      hintText.textContent = '你猜怎么可以发光';
       kick();
       kick();
     };
