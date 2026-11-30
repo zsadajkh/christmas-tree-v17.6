@@ -672,6 +672,111 @@
     }
   }
 
+  /* ---------- 背景烟花：柔和虚化的粒子绽放，颜色跟随右下角灯色 ---------- */
+  var fw = [];
+  var fwNext = 900;
+  var FWS = {};
+
+  function fwSprite(hue) {
+    var key = Math.round(hue / 8) * 8;
+    if (FWS[key]) return FWS[key];
+    var s = sprite(hslaC(key, 100, 97, 1), hslaC(key - 6, 92, 66, .88));
+    FWS[key] = s;
+    return s;
+  }
+
+  function fwHue() {
+    if (mixMode) return THEMES[(Math.random() * THEMES.length) | 0].h;
+    return THEMES[themeIdx].h;
+  }
+
+  function fwSpawn() {
+    /* 绽放半径≈视频面板的一半，整体直径与视频画面大小接近 */
+    var rad = H * 0.30;
+    if (rad < 130) rad = 130;
+    if (rad > 380) rad = 380;
+    var px;
+    if (Math.random() < 0.72) {
+      px = Math.random() < 0.5 ? W * (0.05 + Math.random() * 0.23) : W * (0.72 + Math.random() * 0.23);
+    } else {
+      px = W * (0.28 + Math.random() * 0.44);
+    }
+    var py = H * (0.08 + Math.random() * 0.46);
+    /* 保证整朵烟花都在画面内，不被边缘切掉 */
+    var mx = rad * 1.28, my = rad * 0.92;
+    if (px < mx) px = mx;
+    if (px > W - mx) px = W - mx;
+    if (py < my) py = my;
+    if (py > H - my) py = H - my;
+    var hue = fwHue();
+    var n = (reduce ? 44 : 76) + Math.floor(Math.random() * 26);
+    var i, a, sp, dur;
+    for (i = 0; i < n; i++) {
+      a = Math.random() * TAU;
+      sp = rad * (Math.random() < 0.18 ? 0.35 + Math.random() * 0.2 : 0.98 + Math.random() * 0.34) / 1000;
+      dur = (1.55 + Math.random() * 0.85) * (0.78 + Math.random() * 0.5) * 1000;
+      fw.push({
+        x: px, y: py,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        t: 0, dur: dur,
+        r: 5.5 + Math.random() * 7.5,
+        hue: hue + (Math.random() - 0.5) * 20,
+        ph: Math.random() * TAU
+      });
+    }
+    /* 中心一团柔光 */
+    fw.push({ core: 1, x: px, y: py, t: 0, dur: 620, r: rad * 0.52, hue: hue });
+  }
+
+  function fwStep(dt) {
+    var st = dt > 0 ? dt : 16;
+    fwNext -= st;
+    if (fwNext <= 0) {
+      fwSpawn();
+      if (Math.random() < 0.34) fwSpawn();
+      fwNext = 2500 + Math.random() * 3200 + (reduce ? 2200 : 0);
+    }
+    for (var i = fw.length - 1; i >= 0; i--) {
+      var q = fw[i];
+      q.t += st;
+      if (q.t >= q.dur) { fw.splice(i, 1); continue; }
+      if (q.core) continue;
+      var drag = Math.exp(-(q.t / 1000) * 1.2);
+      q.x += q.vx * st * drag;
+      q.y += q.vy * st * drag;
+      q.vy += 0.030 * st / 1000;   /* 轻微下坠，像烟花散开后的余烬 */
+      q.vx *= 0.999;
+    }
+  }
+
+  function drawFireworks() {
+    if (!fw.length) return;
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < fw.length; i++) {
+      var q = fw[i];
+      var k = q.t / q.dur;
+      if (k <= 0 || k > 1) continue;
+      var fade = Math.pow(1 - k, 1.5);
+      var spr = fwSprite(q.hue);
+      if (q.core) {
+        var s0 = q.r * 1.7;
+        ctx.globalAlpha = fade * 0.22;
+        ctx.drawImage(spr, q.x - s0 / 2, q.y - s0 / 2, s0, s0);
+        continue;
+      }
+      var al = fade * (0.20 + 0.20 * (0.5 + 0.5 * Math.sin(time * 0.004 + q.ph)));
+      /* 主点：柔边光斑 */
+      ctx.globalAlpha = al;
+      ctx.drawImage(spr, q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
+      /* 弥散：更大的弱光雾，形成虚化感 */
+      var big = q.r * 3.6;
+      ctx.globalAlpha = al * 0.32;
+      ctx.drawImage(spr, q.x - big / 2, q.y - big / 2, big, big);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   /* ---------- 3D 星穹：球壳星点 + 漂浮散景 ---------- */
   function buildStars3(n) {
     stars3.length = 0;
@@ -851,6 +956,8 @@
       : { needle: 2600, light: 580, garland: 134, orn: 40 });
     buildSnow(mobile ? 180 : 340);
     buildStars3(mobile ? 120 : 200);
+    fw.length = 0;
+    fwNext = 800;
   }
 
   /* ---------- 光照脉冲 ---------- */
@@ -883,6 +990,7 @@
     ctx.globalAlpha = 1;
     ctx.drawImage(bg, 0, 0, W, H);
     drawSpace();
+    drawFireworks();
 
     /* 变身：整棵树以礼盒口为锚点从 16% 放大到 100% */
     var GROW = 0.16 + 0.84 * rev;
@@ -1737,6 +1845,7 @@
         q.y = (Math.random() * 2 - 1) * 1.05;
       }
     }
+    fwStep(dt);
   }
 
   function syncSize() {
