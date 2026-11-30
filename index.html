@@ -196,10 +196,10 @@
 
   .photo-wrap.is-open .frame,
   .photo-wrap.is-open .mark{opacity:0;pointer-events:none}
-  .photo-wrap.is-open .kid{position:absolute;left:0;top:0;margin-top:0;z-index:2;width:-webkit-max-content;width:max-content}
+  .photo-wrap.is-open .kid{position:absolute;left:0;top:0;margin-top:0;z-index:2;width:auto}
   .photo-wrap.is-open .kid video{
-    height:clamp(200px,46vh,560px);width:auto;aspect-ratio:540/802;
-    object-fit:cover;border-radius:0;
+    height:clamp(200px,44vh,540px);width:auto;aspect-ratio:540/802;
+    object-fit:cover;
   }
 
   /* ---------- 点开礼盒后展开的奶娃视频 ---------- */
@@ -2102,8 +2102,7 @@
     var on = m && m.classList.contains('on');
     if(wrap) wrap.classList.toggle('is-open', !!on);
     if(!on || !m || !v){
-      if(m){ m.style.width = ''; }
-      if(v){ v.style.height = ''; }
+      if(v){ v.style.height = ''; v.style.width = ''; v.style.aspectRatio = ''; }
       return;
     }
     var wr = wrap.getBoundingClientRect();
@@ -2118,10 +2117,9 @@
     var w = Math.round(h * ar);
     var maxW = Math.round(window.innerWidth * 0.44);
     if(w > maxW){ w = maxW; h = Math.round(w / ar); }
-    m.style.width = w + 'px';
-    m.style.maxWidth = 'none';
     v.style.setProperty('height', h + 'px', 'important');
-    v.style.setProperty('width', w + 'px', 'important');
+    v.style.setProperty('width', 'auto', 'important');
+    v.style.setProperty('aspect-ratio', (v.videoWidth && v.videoHeight ? (v.videoWidth + '/' + v.videoHeight) : '540/802'), 'important');
     v.style.setProperty('object-fit', 'contain', 'important');
     v.style.setProperty('object-position', '50% 50%', 'important');
     v.style.setProperty('background', '#050907', 'important');
