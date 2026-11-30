@@ -2079,5 +2079,40 @@
   setSrc(DEFAULT_SRC);
 })();
 </script>
+<script>
+/* 礼盒下方视频自适应高度：绝不压住左下大标题 */
+(function(){
+  'use strict';
+  var m = document.getElementById('giftModal');
+  var v = document.getElementById('giftVideo');
+  var h1 = document.querySelector('h1');
+  var frame = document.querySelector('.frame');
+  function fit(){
+    if(!m || !v || !m.classList.contains('on')) return;
+    var mr = m.getBoundingClientRect();
+    if(!mr.height) return;
+    var hr = h1 ? h1.getBoundingClientRect() : null;
+    var foot = m.querySelector('.kid-foot');
+    var fh = foot ? foot.getBoundingClientRect().height : 32;
+    var hardCap = Math.max(70, Math.round(window.innerHeight * 0.34));
+    var limit = hr ? (hr.top - 12 - mr.top - fh) : hardCap;
+    var h = Math.min(limit, hardCap);
+    if(h < 64) h = 64;
+    v.style.setProperty('height', Math.round(h) + 'px', 'important');
+    v.style.setProperty('object-fit', 'cover', 'important');
+  }
+  function schedule(){ [0, 60, 220, 700].forEach(function(d){ setTimeout(fit, d); }); }
+  if(m && window.MutationObserver){
+    new MutationObserver(function(){
+      if(m.classList.contains('on')) schedule();
+    }).observe(m, {attributes:true, attributeFilter:['class']});
+  }
+  if(frame){ frame.addEventListener('click', function(){ setTimeout(fit, 30); schedule(); }); }
+  window.addEventListener('resize', function(){ if(m && m.classList.contains('on')) fit(); });
+  window.addEventListener('load', function(){ if(m && m.classList.contains('on')) schedule(); });
+  if(m && m.classList.contains('on')) schedule();
+})();
+</script>
 </body>
+
 </html>
