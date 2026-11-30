@@ -194,7 +194,15 @@
 
   .frame:hover{transform:translateY(-1px) scale(1.015);border-color:rgba(242,200,121,.5)}
 
-  /* ---------- 礼盒下方的奶娃视频 ---------- */
+  .photo-wrap.is-open .frame,
+  .photo-wrap.is-open .mark{opacity:0;pointer-events:none}
+  .photo-wrap.is-open .kid{position:absolute;left:0;top:0;margin-top:0;z-index:2;width:-webkit-max-content;width:max-content}
+  .photo-wrap.is-open .kid video{
+    height:clamp(200px,46vh,560px);width:auto;aspect-ratio:540/802;
+    object-fit:cover;border-radius:0;
+  }
+
+  /* ---------- 点开礼盒后展开的奶娃视频 ---------- */
   .kid{
     display:none;width:100%;margin-top:9px;
     pointer-events:auto;
@@ -210,8 +218,8 @@
     to{opacity:1;transform:none}
   }
   .kid video{
-    display:block;width:100%;height:clamp(74px,13vh,200px);
-    object-fit:cover;object-position:50% 32%;
+    display:block;width:100%;height:auto;
+    object-fit:contain;
     background:#050907;cursor:pointer;
   }
   .kid-foot{
@@ -2080,38 +2088,57 @@
 })();
 </script>
 <script>
-/* 礼盒下方视频自适应高度：绝不压住左下大标题 */
+/* 点开礼盒：视频整块展开盖住左上角，完整显示、不裁切；双击视频回到礼盒 */
 (function(){
   'use strict';
   var m = document.getElementById('giftModal');
   var v = document.getElementById('giftVideo');
   var h1 = document.querySelector('h1');
+  var wrap = document.querySelector('.photo-wrap');
   var frame = document.querySelector('.frame');
+  var AR = 540 / 802;
+
   function fit(){
-    if(!m || !v || !m.classList.contains('on')) return;
-    var mr = m.getBoundingClientRect();
-    if(!mr.height) return;
-    var hr = h1 ? h1.getBoundingClientRect() : null;
+    var on = m && m.classList.contains('on');
+    if(wrap) wrap.classList.toggle('is-open', !!on);
+    if(!on || !m || !v){
+      if(m){ m.style.width = ''; }
+      if(v){ v.style.height = ''; }
+      return;
+    }
+    var wr = wrap.getBoundingClientRect();
+    var top = wr.top;
     var foot = m.querySelector('.kid-foot');
-    var fh = foot ? foot.getBoundingClientRect().height : 32;
-    var hardCap = Math.max(76, Math.round(window.innerHeight * 0.3));
-    var limit = hr ? (hr.top - 14 - mr.top - fh) : hardCap;
-    var h = Math.min(limit, hardCap);
-    if(h < 74) h = 74;
-    v.style.setProperty('height', Math.round(h) + 'px', 'important');
-    v.style.setProperty('object-fit', 'cover', 'important');
-    v.style.setProperty('object-position', '50% 32%', 'important');
+    var fh = foot ? foot.getBoundingClientRect().height : 34;
+    var ar = (v.videoWidth && v.videoHeight) ? (v.videoWidth / v.videoHeight) : AR;
+    var roomH = (h1 ? (h1.getBoundingClientRect().top - 16) : (window.innerHeight - 24)) - top - fh;
+    var maxH = Math.round(window.innerHeight * 0.76);
+    var h = Math.min(roomH, maxH);
+    if(h < 150) h = Math.min(150, maxH);
+    var w = Math.round(h * ar);
+    var maxW = Math.round(window.innerWidth * 0.44);
+    if(w > maxW){ w = maxW; h = Math.round(w / ar); }
+    m.style.width = w + 'px';
+    m.style.maxWidth = 'none';
+    v.style.setProperty('height', h + 'px', 'important');
+    v.style.setProperty('width', w + 'px', 'important');
+    v.style.setProperty('object-fit', 'contain', 'important');
+    v.style.setProperty('object-position', '50% 50%', 'important');
+    v.style.setProperty('background', '#050907', 'important');
   }
   function schedule(){ [0, 60, 220, 700].forEach(function(d){ setTimeout(fit, d); }); }
+
   if(m && window.MutationObserver){
-    new MutationObserver(function(){
-      if(m.classList.contains('on')) schedule();
-    }).observe(m, {attributes:true, attributeFilter:['class']});
+    new MutationObserver(function(){ schedule(); }).observe(m, {attributes:true, attributeFilter:['class']});
+  }
+  if(v){
+    v.addEventListener('loadedmetadata', function(){ if(m.classList.contains('on')) fit(); });
+    v.addEventListener('dblclick', function(e){ e.preventDefault(); e.stopPropagation(); if(frame) frame.click(); });
   }
   if(frame){ frame.addEventListener('click', function(){ setTimeout(fit, 30); schedule(); }); }
-  window.addEventListener('resize', function(){ if(m && m.classList.contains('on')) fit(); });
-  window.addEventListener('load', function(){ if(m && m.classList.contains('on')) schedule(); });
-  if(m && m.classList.contains('on')) schedule();
+  window.addEventListener('resize', function(){ fit(); });
+  window.addEventListener('load', function(){ schedule(); });
+  fit();
 })();
 </script>
 </body>
