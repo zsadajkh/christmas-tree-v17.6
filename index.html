@@ -196,10 +196,14 @@
 
   .photo-wrap.is-open .frame,
   .photo-wrap.is-open .mark{opacity:0;pointer-events:none}
-  .photo-wrap.is-open .kid{position:absolute;left:0;top:0;margin-top:0;z-index:2;width:auto}
+  .photo-wrap.is-open .kid{
+    position:absolute;left:0;top:0;margin-top:0;z-index:2;
+    width:calc(var(--kidh, 300px) * var(--kidar, 0.673141) + 2px);
+    max-width:none;
+  }
   .photo-wrap.is-open .kid video{
-    height:clamp(200px,44vh,540px);width:auto;aspect-ratio:540/802;
-    object-fit:cover;
+    display:block;width:100%;height:var(--kidh, 300px);
+    object-fit:cover;object-position:50% 50%;
   }
 
   /* ---------- 点开礼盒后展开的奶娃视频 ---------- */
@@ -2102,7 +2106,8 @@
     var on = m && m.classList.contains('on');
     if(wrap) wrap.classList.toggle('is-open', !!on);
     if(!on || !m || !v){
-      if(v){ v.style.height = ''; v.style.width = ''; v.style.aspectRatio = ''; }
+      if(v){ v.style.height = ''; v.style.width = ''; }
+      if(m){ m.style.removeProperty('--kidh'); m.style.removeProperty('--kidar'); }
       return;
     }
     var wr = wrap.getBoundingClientRect();
@@ -2117,10 +2122,11 @@
     var w = Math.round(h * ar);
     var maxW = Math.round(window.innerWidth * 0.44);
     if(w > maxW){ w = maxW; h = Math.round(w / ar); }
+    m.style.setProperty('--kidh', h + 'px');
+    m.style.setProperty('--kidar', String(ar));
     v.style.setProperty('height', h + 'px', 'important');
-    v.style.setProperty('width', 'auto', 'important');
-    v.style.setProperty('aspect-ratio', (v.videoWidth && v.videoHeight ? (v.videoWidth + '/' + v.videoHeight) : '540/802'), 'important');
-    v.style.setProperty('object-fit', 'contain', 'important');
+    v.style.setProperty('width', '100%', 'important');
+    v.style.setProperty('object-fit', 'cover', 'important');
     v.style.setProperty('object-position', '50% 50%', 'important');
     v.style.setProperty('background', '#050907', 'important');
   }
