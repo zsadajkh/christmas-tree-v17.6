@@ -1975,6 +1975,21 @@
   var input = document.getElementById('giftInput');
   var DB = 'ct-gift-v20', STORE = 'videos', KEY = 'clip';
   var curURL = null, opened = false;
+  var toastEl = null, toastTimer = null;
+  function toast(msg){
+    if(!toastEl){
+      toastEl = document.createElement('div');
+      toastEl.style.cssText = 'position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:60;pointer-events:none;'
+        + 'max-width:70vw;padding:8px 16px;border-radius:999px;font-size:12px;letter-spacing:.06em;'
+        + 'color:#f6eee1;background:rgba(8,16,13,.86);border:1px solid rgba(242,200,121,.32);'
+        + 'box-shadow:0 14px 34px -18px rgba(0,0,0,.95);opacity:0;transition:opacity .25s ease';
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = msg;
+    toastEl.style.opacity = '1';
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.style.opacity = '0'; }, 1600);
+  }
 
   function openDB(cb){
     try{
@@ -2063,21 +2078,29 @@
   }
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && opened) close(); });
   window.addEventListener('resize', function(){ if(opened) layoutKid(); });
-  if(v){
-    v.addEventListener('click', function(){
-      if(v.paused){ var p=v.play(); if(p&&p.catch) p.catch(function(){}); }
-      else { try{ v.pause(); }catch(e){} }
+  if(video){
+    video.addEventListener('click', function(){
+      if(video.paused){ var p=video.play(); if(p&&p.catch) p.catch(function(){}); }
+      else { try{ video.pause(); }catch(e){} }
+    });
+    video.addEventListener('error', function(){
+      if(input && input.files && input.files[0]) toast('这个视频浏览器播不了，换一个 MP4 试试');
     });
   }
   if(btnPick && input){
-    btnPick.addEventListener('click', function(){ input.value=''; input.click(); });
+    btnPick.addEventListener('click', function(e){
+      if(e && e.stopPropagation) e.stopPropagation();
+      input.value='';
+      try{ input.click(); }catch(err){ toast('请点下面的“换视频”再选文件'); }
+    });
     input.addEventListener('change', function(){
       var f = input.files && input.files[0];
       if(!f) return;
-      putClip(f);
       setSrc(URL.createObjectURL(f), true);
+      try{ putClip(f); }catch(err){}
       var p = video.play();
       if(p && p.catch) p.catch(function(){});
+      toast('视频已更换：' + f.name);
     });
   }
   if(btnReset){
