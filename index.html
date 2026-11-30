@@ -2013,10 +2013,26 @@
     video.src = src;
     try{ video.load(); }catch(e){}
   }
+  function layoutKid(){
+    if(!modal) return;
+    var r = modal.getBoundingClientRect();
+    var h1 = document.querySelector('h1');
+    if(!h1) return;
+    var foot = modal.querySelector('.kid-foot');
+    var fh = foot ? foot.offsetHeight : 32;
+    var avail = h1.getBoundingClientRect().top - r.top - 14;
+    var cap = Math.round(window.innerHeight * 0.36);
+    var h = Math.min(avail - fh, cap);
+    if(h < 68) h = 68;
+    video.style.height = Math.round(h) + 'px';
+    video.style.objectFit = 'cover';
+  }
   function open(){
     modal.classList.add('on');
     modal.setAttribute('aria-hidden','false');
     opened = true;
+    if(window.requestAnimationFrame){ requestAnimationFrame(layoutKid); }
+    else { layoutKid(); }
     getClip(function(blob){
       if(blob){
         setSrc(URL.createObjectURL(blob), true);
@@ -2040,6 +2056,7 @@
     });
   }
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && opened) close(); });
+  window.addEventListener('resize', function(){ if(opened) layoutKid(); });
   if(btnPick && input){
     btnPick.addEventListener('click', function(){ input.value=''; input.click(); });
     input.addEventListener('change', function(){
